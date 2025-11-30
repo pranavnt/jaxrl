@@ -1,21 +1,40 @@
 from typing import Tuple
 
 import jax.numpy as jnp
+from flax import nnx
 
 from jaxrl.datasets import Batch
-from jaxrl.networks.common import InfoDict, Model, Params
+from jaxrl.networks.common import InfoDict
+from jaxrl.networks.policies import MSEPolicy
+from jaxrl.networks.critic_net import DoubleCritic
 
 
-def update(actor: Model, critic: Model,
-           batch: Batch) -> Tuple[Model, InfoDict]:
+def update(
+    actor: MSEPolicy,
+    actor_optimizer: nnx.Optimizer,
+    critic: DoubleCritic,
+    batch: Batch,
+) -> InfoDict:
+    """Update actor using DDPG objective.
 
-    def actor_loss_fn(actor_params: Params) -> Tuple[jnp.ndarray, InfoDict]:
-        actions = actor.apply_fn({'params': actor_params}, batch.observations)
-        q1, q2 = critic(batch.observations, actions)
-        q = jnp.minimum(q1, q2)
+    Args:
+        actor: Actor network (deterministic policy)
+        actor_optimizer: Optimizer for actor
+        critic: Critic network (Q-function ensemble)
+        batch: Batch of transitions
+
+    Returns:
+        Info dict with actor loss
+    """
+
+    def actor_loss_fn(model):
+        actions = model(batch.observations)
+        q_values = critic(batch.observations, actions)  # Shape: (num_qs, batch_size)
+        q = jnp.min(q_values, axis=0)  # Take minimum across ensemble
         actor_loss = -q.mean()
-        return actor_loss, {'actor_loss': actor_loss}
+        return actor_loss
 
-    new_actor, info = actor.apply_gradient(actor_loss_fn)
+    loss, grads = nnx.value_and_grad(actor_loss_fn)(actor)
+    actor_optimizer.update(actor, grads)
 
-    return new_actor, info
+    return {'actor_loss': loss}

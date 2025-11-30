@@ -2,37 +2,69 @@ from typing import Tuple
 
 import jax
 import jax.numpy as jnp
+from flax import nnx
 
 from jaxrl.datasets import Batch
-from jaxrl.networks.common import InfoDict, Model, Params, PRNGKey
+from jaxrl.networks.common import InfoDict, PRNGKey
+from jaxrl.networks.policies import MSEPolicy, NormalTanhPolicy
 
 
-def log_prob_update(actor: Model, batch: Batch,
-                    rng: PRNGKey) -> Tuple[Model, InfoDict]:
+def log_prob_update(
+    actor: NormalTanhPolicy,
+    actor_optimizer: nnx.Optimizer,
+    batch: Batch,
+    rng: PRNGKey,
+) -> Tuple[PRNGKey, InfoDict]:
+    """Update actor using log probability loss (for stochastic policies).
+
+    Args:
+        actor: Actor network
+        actor_optimizer: Actor optimizer
+        batch: Batch of transitions
+        rng: Random key
+
+    Returns:
+        Tuple of (new_rng, info_dict)
+    """
     rng, key = jax.random.split(rng)
 
-    def loss_fn(actor_params: Params) -> Tuple[jnp.ndarray, InfoDict]:
-        dist = actor.apply_fn({'params': actor_params},
-                              batch.observations,
-                              training=True,
-                              rngs={'dropout': key})
+    def loss_fn(model):
+        dist = model(batch.observations, training=True)
         log_probs = dist.log_prob(batch.actions)
         actor_loss = -log_probs.mean()
-        return actor_loss, {'actor_loss': actor_loss}
+        return actor_loss
 
-    return (rng, *actor.apply_gradient(loss_fn))
+    loss, grads = nnx.value_and_grad(loss_fn)(actor)
+    actor_optimizer.update(actor, grads)
+
+    return rng, {'actor_loss': loss}
 
 
-def mse_update(actor: Model, batch: Batch,
-               rng: PRNGKey) -> Tuple[Model, InfoDict]:
+def mse_update(
+    actor: MSEPolicy,
+    actor_optimizer: nnx.Optimizer,
+    batch: Batch,
+    rng: PRNGKey,
+) -> Tuple[PRNGKey, InfoDict]:
+    """Update actor using MSE loss (for deterministic policies).
+
+    Args:
+        actor: Actor network
+        actor_optimizer: Actor optimizer
+        batch: Batch of transitions
+        rng: Random key
+
+    Returns:
+        Tuple of (new_rng, info_dict)
+    """
     rng, key = jax.random.split(rng)
 
-    def loss_fn(actor_params: Params) -> Tuple[jnp.ndarray, InfoDict]:
-        actions = actor.apply_fn({'params': actor_params},
-                                 batch.observations,
-                                 training=True,
-                                 rngs={'dropout': key})
-        actor_loss = ((actions - batch.actions)**2).mean()
-        return actor_loss, {'actor_loss': actor_loss}
+    def loss_fn(model):
+        actions = model(batch.observations, training=True)
+        actor_loss = ((actions - batch.actions) ** 2).mean()
+        return actor_loss
 
-    return (rng, *actor.apply_gradient(loss_fn))
+    loss, grads = nnx.value_and_grad(loss_fn)(actor)
+    actor_optimizer.update(actor, grads)
+
+    return rng, {'actor_loss': loss}

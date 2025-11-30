@@ -4,7 +4,7 @@ import random
 import numpy as np
 import tqdm
 from absl import app, flags
-from gym.vector.async_vector_env import AsyncVectorEnv
+from gymnasium.vector.async_vector_env import AsyncVectorEnv
 from ml_collections import config_flags
 from tensorboardX import SummaryWriter
 

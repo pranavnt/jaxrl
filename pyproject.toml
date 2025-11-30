@@ -1,46 +1,131 @@
-[tool.poetry]
+[project]
 name = "jaxrl"
-version = "0.0.7"
-description = "Implementations of Reinforcement Learning algorithms in Jax."
-authors = ["Ilya Kostrikov <ikostrikov@gmail.com>"]
+version = "2.0.0"
+description = "Implementations of Reinforcement Learning algorithms in JAX (v2 - uv-compatible)"
+authors = [
+    {name = "Ilya Kostrikov", email = "ikostrikov@gmail.com"}
+]
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10,<3.13"
+keywords = ["reinforcement", "machine", "learning", "research", "jax", "flax"]
+
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Intended Audience :: Education",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.6",
-    "Programming Language :: Python :: 3.7",
-    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
-keywords = ["reinforcement", "machine", "learning", "research"]
-license="MIT"
-readme = "README.md"
 
-[tool.poetry.dependencies]
-python = ">=3.8,<3.10"
-numpy = "^1.22.3"
-scipy = "^1.8.0"
-absl-py = "^1.0.0"
-gym = "^0.23.1"
-gdown = "^4.4.0"
-tqdm = "^4.64.0"
-flax = "^0.4.2"
-jax = "^0.3.10"
-ml-collections = "^0.1.1"
-optax = "^0.1.2"
-tensorboardX = "^2.5"
-tensorflow-probability = "^0.16.0"
-imageio = "^2.19.1"
-imageio-ffmpeg = "^0.4.7"
-mujoco-py = "^2.1.2"
-d4rl = {git = "https://github.com/ikostrikov/d4rl.git"}
-dm-control = "^1.0.2"
-wandb = "^0.12.16"
+dependencies = [
+    # Core JAX stack - updated to latest
+    "jax>=0.4.23",
+    "jaxlib>=0.4.23",
+    "flax>=0.8.0",
+    "optax>=0.1.9",
 
-[tool.poetry.dev-dependencies]
+    # Core scientific computing
+    "numpy>=1.26.0",
+    "scipy>=1.11.0",
+
+    # Environment and simulation
+    "gymnasium>=0.29.0",
+    "dm-control>=1.0.14",
+    "mujoco>=3.0.0",
+
+    # RL Environments
+    "metaworld @ git+https://github.com/Farama-Foundation/Metaworld.git",
+
+    # CLI framework
+    "tyro>=0.8.0",
+
+    # Utilities
+    "absl-py>=2.0.0",
+
+    # Logging and monitoring
+    "tensorboardx>=2.6",
+    "wandb>=0.16.0",
+
+    # Media and visualization
+    "imageio>=2.33.0",
+    "imageio-ffmpeg>=0.4.9",
+
+    # CLI utilities
+    "tqdm>=4.66.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.1.0",
+    "mypy>=1.8.0",
+    "pytest>=7.4.0",
+    "pytest-xdist>=3.5.0",
+]
+robomimic = [
+    "robosuite==1.4.1",
+    "robomimic @ git+https://github.com/pranavnt/robomimic.git",
+]
+
+[project.urls]
+Homepage = "https://github.com/ikostrikov/jaxrl"
+Repository = "https://github.com/ikostrikov/jaxrl"
+Documentation = "https://github.com/ikostrikov/jaxrl#readme"
 
 [build-system]
-requires = ["poetry-core>=1.0.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["jaxrl"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+# Ruff configuration for linting and formatting
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+]
+ignore = [
+    "E501",  # line too long (handled by formatter)
+    "B008",  # do not perform function calls in argument defaults
+    "B905",  # zip without explicit strict parameter
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]  # Ignore unused imports in __init__.py
+
+[tool.ruff.format]
+quote-style = "single"
+indent-style = "space"
+
+# MyPy configuration for type checking
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false  # Keep flexible for research code
+ignore_missing_imports = true  # Many RL libraries lack types
+
+# Pytest configuration
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"
